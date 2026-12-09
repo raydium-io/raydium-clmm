@@ -5,8 +5,8 @@ edition = "2021"
 
 [dependencies]
 mpl-token-metadata = { version = "=5.1.2-alpha.2" }
-anchor-client = "1.0.2"
-anchor-lang = "1.0.2"
+anchor-client = "1.2.2"
+anchor-lang = "1.2.2"
 raydium-clmm = { path = "../programs/amm", features = [
     "no-entrypoint",
     "client",

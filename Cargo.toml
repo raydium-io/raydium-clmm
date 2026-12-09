@@ -3,7 +3,7 @@ resolver = "2"
 members = ["programs/*", "client"]
 
 [workspace.metadata.cli]
-solana = "3.1.10"
+solana = "4.4.2"
 
 [profile.test]
 opt-level = 0
