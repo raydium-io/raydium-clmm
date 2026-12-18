@@ -44,8 +44,8 @@ pub struct RebalanceSwapSingleV2<'info> {
     // remaining accounts: same as swap_v2 (tick arrays, optional bitmap extension)
 }
 
-pub fn rebalance_swap_v2<'a, 'b, 'c: 'info, 'info>(
-    ctx: Context<'a, 'b, 'c, 'info, RebalanceSwapSingleV2<'info>>,
+pub fn rebalance_swap_v2<'info>(
+    ctx: Context<'info, RebalanceSwapSingleV2<'info>>,
     amount: u64,
     other_amount_threshold: u64,
     sqrt_price_limit_x64: u128,

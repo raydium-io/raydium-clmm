@@ -62,8 +62,8 @@ fn ceil_div(a: u128, num: u128, den: u128) -> Option<u128> {
     a.checked_mul(num)?.checked_add(den - 1)?.checked_div(den)
 }
 
-pub fn intra_swap<'a, 'b, 'c: 'info, 'info>(
-    ctx: Context<'a, 'b, 'c, 'info, IntraSwap<'info>>,
+pub fn intra_swap<'info>(
+    ctx: Context<'info, IntraSwap<'info>>,
     from_index: u8,
     to_index: u8,
     amount_in: u64,

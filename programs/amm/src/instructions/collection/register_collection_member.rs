@@ -30,8 +30,8 @@ pub struct RegisterCollectionMember<'info> {
     // remaining accounts: rule proof (PumpFunLaunch: the mint's bonding curve)
 }
 
-pub fn register_collection_member<'a, 'b, 'c: 'info, 'info>(
-    ctx: Context<'a, 'b, 'c, 'info, RegisterCollectionMember<'info>>,
+pub fn register_collection_member<'info>(
+    ctx: Context<'info, RegisterCollectionMember<'info>>,
 ) -> Result<()> {
     let mint_key = ctx.accounts.mint.key();
     let exempt = mint_key == ctx.accounts.collection.quote_mint || mint_key == ctx.accounts.collection.anchor_mint;
