@@ -53,6 +53,17 @@ anchor deploy
 
 Attention, check your configuration and confirm the environment you want to deploy.
 
+## CLI transaction versions
+
+The `open-position`, `swap` and `swap-v2` commands use legacy transactions by default.
+To simulate a V1 transaction, append these flags to the command on a V1-capable RPC endpoint.
+
+```sh
+--simulate --v1-loaded-accounts-bytes 16777216 --v1-priority-fee-lamports 1000
+```
+
+The positive loaded account data limit selects V1. Choose a limit in bytes that covers the accounts loaded by the transaction. The optional fee is the total in lamports. Both formats request 1,400,000 compute units. Omitting `--simulate` submits the signed transaction.
+
 # CPI
 
 An example of calling clmm can be found [here](https://github.com/raydium-io/raydium-cpi-example/tree/master/clmm-cpi)

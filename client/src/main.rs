@@ -16,7 +16,6 @@ use solana_client::{
     rpc_request::TokenAccountsFilter,
 };
 use solana_commitment_config::CommitmentConfig;
-use solana_compute_budget_interface::ComputeBudgetInstruction;
 use solana_sdk::{
     message::Message,
     program_pack::Pack,
@@ -31,6 +30,7 @@ use std::str::FromStr;
 use std::{collections::VecDeque, convert::identity, mem::size_of};
 
 mod instructions;
+mod transaction;
 use bincode::serialize;
 use instructions::amm_instructions::*;
 use instructions::events_instructions_parse::*;
@@ -44,6 +44,7 @@ use spl_token_2022::{
     state::{Account, AccountState},
 };
 use spl_token_client::token::ExtensionInitializationParams;
+use transaction::TransactionOptions;
 use {
     raydium_clmm::libraries::{self, fixed_point_64, liquidity_math, tick_math},
     raydium_clmm::states::{
@@ -431,6 +432,8 @@ pub enum CommandsName {
         input_amount: u64,
         #[arg(short, long)]
         with_metadata: bool,
+        #[command(flatten)]
+        transaction: TransactionOptions,
     },
     IncreaseLiquidity {
         tick_lower_price: f64,
@@ -451,20 +454,20 @@ pub enum CommandsName {
         output_token: Pubkey,
         #[arg(short, long)]
         base_in: bool,
-        #[arg(short, long)]
-        simulate: bool,
         amount: u64,
         limit_price: Option<f64>,
+        #[command(flatten)]
+        transaction: TransactionOptions,
     },
     SwapV2 {
         input_token: Pubkey,
         output_token: Pubkey,
         #[arg(short, long)]
         base_in: bool,
-        #[arg(short, long)]
-        simulate: bool,
         amount: u64,
         limit_price: Option<f64>,
+        #[command(flatten)]
+        transaction: TransactionOptions,
     },
     PPositionByOwner {
         user_wallet: Pubkey,
@@ -543,6 +546,7 @@ pub enum CommandsName {
 }
 // #[cfg(not(feature = "async"))]
 fn main() -> Result<()> {
+    let opts = Opts::parse();
     println!("Starting...");
     let client_config = "client_config.ini";
     let pool_config = load_cfg(&client_config.to_string()).unwrap();
@@ -559,7 +563,6 @@ fn main() -> Result<()> {
     let anchor_client = Client::new(url, Rc::new(wallet));
     let program = anchor_client.program(pool_config.raydium_v3_program)?;
 
-    let opts = Opts::parse();
     match opts.command {
         CommandsName::GetSupportmintPda { mint } => {
             let pda = Pubkey::find_program_address(
@@ -1066,6 +1069,7 @@ fn main() -> Result<()> {
             is_base_0,
             input_amount,
             with_metadata,
+            transaction,
         } => {
             // load pool to get observation
             let pool: states::PoolState = program.account(pool_config.pool_id_account.unwrap())?;
@@ -1193,10 +1197,6 @@ fn main() -> Result<()> {
                     false,
                 ));
 
-                let mut instructions = Vec::new();
-                let request_inits_instr =
-                    ComputeBudgetInstruction::set_compute_unit_limit(1400_000u32);
-                instructions.push(request_inits_instr);
                 let open_position_instr = open_position_with_token22_nft_instr(
                     &pool_config.clone(),
                     pool_config.pool_id_account.unwrap(),
@@ -1226,18 +1226,11 @@ fn main() -> Result<()> {
                     tick_array_upper_start_index,
                     with_metadata,
                 )?;
-                instructions.extend(open_position_instr);
-                // send
-                let signers = vec![&payer, &nft_mint];
-                let recent_hash = rpc_client.get_latest_blockhash()?;
-                let txn = Transaction::new_signed_with_payer(
-                    &instructions,
-                    Some(&payer.pubkey()),
-                    &signers,
-                    recent_hash,
-                );
-                let signature = send_txn(&rpc_client, &txn, true)?;
-                println!("{}", signature);
+                transaction.execute(
+                    &pool_config.http_url,
+                    open_position_instr,
+                    &[&payer, &nft_mint],
+                )?;
             } else {
                 // personal position exist
                 println!("personal position exist:{:?}", find_position);
@@ -1600,9 +1593,9 @@ fn main() -> Result<()> {
             input_token,
             output_token,
             base_in,
-            simulate,
             amount,
             limit_price,
+            transaction,
         } => {
             // load mult account
             let load_accounts = vec![
@@ -1709,9 +1702,6 @@ fn main() -> Result<()> {
                 })
                 .collect();
             remaining_accounts.append(&mut accounts);
-            let mut instructions = Vec::new();
-            let request_inits_instr = ComputeBudgetInstruction::set_compute_unit_limit(1400_000u32);
-            instructions.push(request_inits_instr);
             let swap_instr = swap_instr(
                 &pool_config.clone(),
                 pool_state.amm_config,
@@ -1735,34 +1725,16 @@ fn main() -> Result<()> {
                 other_amount_threshold,
                 sqrt_price_limit_x64,
                 base_in,
-            )
-            .unwrap();
-            instructions.extend(swap_instr);
-            // send
-            let signers = vec![&payer];
-            let recent_hash = rpc_client.get_latest_blockhash()?;
-            let txn = Transaction::new_signed_with_payer(
-                &instructions,
-                Some(&payer.pubkey()),
-                &signers,
-                recent_hash,
-            );
-            if simulate {
-                let ret =
-                    simulate_transaction(&rpc_client, &txn, true, CommitmentConfig::confirmed())?;
-                println!("{:#?}", ret);
-            } else {
-                let signature = send_txn(&rpc_client, &txn, true)?;
-                println!("{}", signature);
-            }
+            )?;
+            transaction.execute(&pool_config.http_url, swap_instr, &[&payer])?;
         }
         CommandsName::SwapV2 {
             input_token,
             output_token,
             base_in,
-            simulate,
             amount,
             limit_price,
+            transaction,
         } => {
             // load mult account
             let load_accounts = vec![
@@ -1885,9 +1857,6 @@ fn main() -> Result<()> {
                 })
                 .collect();
             remaining_accounts.append(&mut accounts);
-            let mut instructions = Vec::new();
-            let request_inits_instr = ComputeBudgetInstruction::set_compute_unit_limit(1400_000u32);
-            instructions.push(request_inits_instr);
             let swap_instr = swap_v2_instr(
                 &pool_config.clone(),
                 pool_state.amm_config,
@@ -1920,26 +1889,8 @@ fn main() -> Result<()> {
                 other_amount_threshold,
                 sqrt_price_limit_x64,
                 base_in,
-            )
-            .unwrap();
-            instructions.extend(swap_instr);
-            // send
-            let signers = vec![&payer];
-            let recent_hash = rpc_client.get_latest_blockhash()?;
-            let txn = Transaction::new_signed_with_payer(
-                &instructions,
-                Some(&payer.pubkey()),
-                &signers,
-                recent_hash,
-            );
-            if simulate {
-                let ret =
-                    simulate_transaction(&rpc_client, &txn, true, CommitmentConfig::confirmed())?;
-                println!("{:#?}", ret);
-            } else {
-                let signature = send_txn(&rpc_client, &txn, true)?;
-                println!("{}", signature);
-            }
+            )?;
+            transaction.execute(&pool_config.http_url, swap_instr, &[&payer])?;
         }
         CommandsName::PPositionByOwner { user_wallet } => {
             // load position
