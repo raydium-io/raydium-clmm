@@ -16,7 +16,7 @@ solana-client = "3"
 solana-account-decoder = "3"
 solana-transaction-status = "3"
 spl-token = { version = "9.0", features = ["no-entrypoint"] }
-spl-token-client = "0.19"
+spl-token-client = { version = "0.20.1", default-features = false }
 spl-memo = "7.0"
 spl-associated-token-account = { version = "8.0", features = [
     "no-entrypoint",
