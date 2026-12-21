@@ -336,6 +336,10 @@ fn get_nft_account_and_position_by_owner(
 
 #[derive(Debug, Parser)]
 pub struct Opts {
+    /// Limit RPC rebroadcasts of the signed transaction. Omit to use the node default.
+    #[arg(long, global = true)]
+    pub max_retries: Option<usize>,
+
     #[clap(subcommand)]
     pub command: CommandsName,
 }
@@ -543,6 +547,7 @@ pub enum CommandsName {
 }
 // #[cfg(not(feature = "async"))]
 fn main() -> Result<()> {
+    let opts = Opts::parse();
     println!("Starting...");
     let client_config = "client_config.ini";
     let pool_config = load_cfg(&client_config.to_string()).unwrap();
@@ -559,7 +564,6 @@ fn main() -> Result<()> {
     let anchor_client = Client::new(url, Rc::new(wallet));
     let program = anchor_client.program(pool_config.raydium_v3_program)?;
 
-    let opts = Opts::parse();
     match opts.command {
         CommandsName::GetSupportmintPda { mint } => {
             let pda = Pubkey::find_program_address(
@@ -669,7 +673,7 @@ fn main() -> Result<()> {
                 &signers,
                 recent_hash,
             );
-            let signature = send_txn(&rpc_client, &txn, true)?;
+            let signature = send_txn(&rpc_client, &txn, opts.max_retries)?;
             println!("{}", signature);
         }
         CommandsName::NewToken {
@@ -704,7 +708,7 @@ fn main() -> Result<()> {
                 &signers,
                 recent_hash,
             );
-            let signature = send_txn(&rpc_client, &txn, true)?;
+            let signature = send_txn(&rpc_client, &txn, opts.max_retries)?;
             println!("{}", signature);
         }
         CommandsName::MintTo {
@@ -730,7 +734,7 @@ fn main() -> Result<()> {
                 &signers,
                 recent_hash,
             );
-            let signature = send_txn(&rpc_client, &txn, true)?;
+            let signature = send_txn(&rpc_client, &txn, opts.max_retries)?;
             println!("{}", signature);
         }
         CommandsName::WrapSol { amount } => {
@@ -744,7 +748,7 @@ fn main() -> Result<()> {
                 &signers,
                 recent_hash,
             );
-            let signature = send_txn(&rpc_client, &txn, true)?;
+            let signature = send_txn(&rpc_client, &txn, opts.max_retries)?;
             println!("{}", signature);
         }
         CommandsName::UnWrapSol { wrap_sol_account } => {
@@ -759,7 +763,7 @@ fn main() -> Result<()> {
                 &signers,
                 recent_hash,
             );
-            let signature = send_txn(&rpc_client, &txn, true)?;
+            let signature = send_txn(&rpc_client, &txn, opts.max_retries)?;
             println!("{}", signature);
         }
         CommandsName::CreateConfig {
@@ -786,7 +790,7 @@ fn main() -> Result<()> {
                 &signers,
                 recent_hash,
             );
-            let signature = send_txn(&rpc_client, &txn, true)?;
+            let signature = send_txn(&rpc_client, &txn, opts.max_retries)?;
             println!("{}", signature);
         }
         CommandsName::UpdateConfig {
@@ -835,7 +839,7 @@ fn main() -> Result<()> {
                 &signers,
                 recent_hash,
             );
-            let signature = send_txn(&rpc_client, &txn, true)?;
+            let signature = send_txn(&rpc_client, &txn, opts.max_retries)?;
             println!("{}", signature);
         }
         CommandsName::CreateOperation => {
@@ -849,7 +853,7 @@ fn main() -> Result<()> {
                 &signers,
                 recent_hash,
             );
-            let signature = send_txn(&rpc_client, &txn, true)?;
+            let signature = send_txn(&rpc_client, &txn, opts.max_retries)?;
             println!("{}", signature);
         }
         CommandsName::UpdateOperation { param, keys } => {
@@ -863,7 +867,7 @@ fn main() -> Result<()> {
                 &signers,
                 recent_hash,
             );
-            let signature = send_txn(&rpc_client, &txn, true)?;
+            let signature = send_txn(&rpc_client, &txn, opts.max_retries)?;
             println!("{}", signature);
         }
         CommandsName::CreatePool {
@@ -925,7 +929,7 @@ fn main() -> Result<()> {
                 &signers,
                 recent_hash,
             );
-            let signature = send_txn(&rpc_client, &txn, true)?;
+            let signature = send_txn(&rpc_client, &txn, opts.max_retries)?;
             println!("{}", signature);
         }
         CommandsName::InitReward {
@@ -975,7 +979,7 @@ fn main() -> Result<()> {
                 &signers,
                 recent_hash,
             );
-            let signature = send_txn(&rpc_client, &txn, true)?;
+            let signature = send_txn(&rpc_client, &txn, opts.max_retries)?;
             println!("{}", signature);
         }
         CommandsName::SetRewardParams {
@@ -1025,7 +1029,7 @@ fn main() -> Result<()> {
                 &signers,
                 recent_hash,
             );
-            let signature = send_txn(&rpc_client, &txn, true)?;
+            let signature = send_txn(&rpc_client, &txn, opts.max_retries)?;
             println!("{}", signature);
         }
         CommandsName::TransferRewardOwner {
@@ -1056,7 +1060,7 @@ fn main() -> Result<()> {
                     &signers,
                     recent_hash,
                 );
-                let signature = send_txn(&rpc_client, &txn, true)?;
+                let signature = send_txn(&rpc_client, &txn, opts.max_retries)?;
                 println!("{}", signature);
             }
         }
@@ -1236,7 +1240,7 @@ fn main() -> Result<()> {
                     &signers,
                     recent_hash,
                 );
-                let signature = send_txn(&rpc_client, &txn, true)?;
+                let signature = send_txn(&rpc_client, &txn, opts.max_retries)?;
                 println!("{}", signature);
             } else {
                 // personal position exist
@@ -1417,7 +1421,7 @@ fn main() -> Result<()> {
                     &signers,
                     recent_hash,
                 );
-                let signature = send_txn(&rpc_client, &txn, true)?;
+                let signature = send_txn(&rpc_client, &txn, opts.max_retries)?;
                 println!("{}", signature);
             } else {
                 // personal position not exist
@@ -1588,7 +1592,7 @@ fn main() -> Result<()> {
                     )?;
                     println!("{:#?}", ret);
                 } else {
-                    let signature = send_txn(&rpc_client, &txn, true)?;
+                    let signature = send_txn(&rpc_client, &txn, opts.max_retries)?;
                     println!("{}", signature);
                 }
             } else {
@@ -1752,7 +1756,7 @@ fn main() -> Result<()> {
                     simulate_transaction(&rpc_client, &txn, true, CommitmentConfig::confirmed())?;
                 println!("{:#?}", ret);
             } else {
-                let signature = send_txn(&rpc_client, &txn, true)?;
+                let signature = send_txn(&rpc_client, &txn, opts.max_retries)?;
                 println!("{}", signature);
             }
         }
@@ -1937,7 +1941,7 @@ fn main() -> Result<()> {
                     simulate_transaction(&rpc_client, &txn, true, CommitmentConfig::confirmed())?;
                 println!("{:#?}", ret);
             } else {
-                let signature = send_txn(&rpc_client, &txn, true)?;
+                let signature = send_txn(&rpc_client, &txn, opts.max_retries)?;
                 println!("{}", signature);
             }
         }
