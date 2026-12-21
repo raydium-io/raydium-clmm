@@ -438,6 +438,9 @@ pub enum CommandsName {
         #[arg(short, long)]
         is_base_0: bool,
         imput_amount: u64,
+        /// Simulate before signing and request 10% more compute than measured.
+        #[arg(long)]
+        estimate_compute: bool,
     },
     DecreaseLiquidity {
         tick_lower_index: i32,
@@ -445,6 +448,9 @@ pub enum CommandsName {
         liquidity: Option<u128>,
         #[arg(short, long)]
         simulate: bool,
+        /// Simulate before signing and request 10% more compute than measured.
+        #[arg(long)]
+        estimate_compute: bool,
     },
     Swap {
         input_token: Pubkey,
@@ -1248,6 +1254,7 @@ fn main() -> Result<()> {
             tick_upper_price,
             is_base_0,
             imput_amount,
+            estimate_compute,
         } => {
             // load pool to get observation
             let pool: states::PoolState = program.account(pool_config.pool_id_account.unwrap())?;
@@ -1380,7 +1387,7 @@ fn main() -> Result<()> {
                     false,
                 ));
 
-                let increase_instr = increase_liquidity_instr(
+                let mut increase_instr = increase_liquidity_instr(
                     &pool_config.clone(),
                     pool_config.pool_id_account.unwrap(),
                     pool.token_vault_0,
@@ -1408,6 +1415,10 @@ fn main() -> Result<()> {
                     tick_array_lower_start_index,
                     tick_array_upper_start_index,
                 )?;
+                if estimate_compute {
+                    increase_instr =
+                        with_estimated_compute_limit(&rpc_client, &payer.pubkey(), increase_instr)?;
+                }
                 // send
                 let signers = vec![&payer];
                 let recent_hash = rpc_client.get_latest_blockhash()?;
@@ -1429,6 +1440,7 @@ fn main() -> Result<()> {
             tick_upper_index,
             liquidity,
             simulate,
+            estimate_compute,
         } => {
             // load pool to get observation
             let pool: states::PoolState = program.account(pool_config.pool_id_account.unwrap())?;
@@ -1569,6 +1581,10 @@ fn main() -> Result<()> {
                         user_nft_token_info.program,
                     )?;
                     decrease_instr.extend(close_position_instr);
+                }
+                if estimate_compute {
+                    decrease_instr =
+                        with_estimated_compute_limit(&rpc_client, &payer.pubkey(), decrease_instr)?;
                 }
                 // send
                 let signers = vec![&payer];
