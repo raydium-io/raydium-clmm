@@ -1,6 +1,6 @@
 [package]
 name = "raydium-clmm"
-version = "0.1.0"
+version = "1.0.0"
 description = "Anchor client and source for Raydium concentrated liquidity AMM"
 edition = "2021"
 keywords = ["solana", "anchor", "raydium"]

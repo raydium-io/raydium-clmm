@@ -601,13 +601,8 @@ mod swap_math_test {
                     amount_in
                 }
             } else {
-                if is_fee_on_input {
-                    // amount_remaining is gross output
-                    amount_out
-                } else {
-                    // amount_remaining is net output; gross = amount_out + fee
-                    amount_out + fee_amount
-                }
+                // Exact-output swaps consume the returned output after any output fee.
+                amount_out
             };
 
             if sqrt_price_next_x64 != sqrt_price_target_x64 {

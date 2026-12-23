@@ -1,0 +1,102 @@
+name: Source release
+run-name: Source release ${{ inputs.version }} (${{ inputs.dry_run && 'preview' || 'draft' }})
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Release tag (e.g. v1.0.0)'
+        required: true
+        type: string
+      commit:
+        description: 'Full commit SHA from master (leave blank for master at dispatch)'
+        type: string
+      dry_run:
+        description: 'Preview only. Uncheck to create a release draft.'
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: source-release-${{ inputs.version }}
+  cancel-in-progress: false
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    outputs:
+      target: ${{ steps.validate.outputs.target }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Validate version and commit
+        id: validate
+        shell: bash
+        env:
+          VERSION: ${{ inputs.version }}
+          TARGET: ${{ inputs.commit || github.sha }}
+        run: |
+          if [[ "$GITHUB_REF" != refs/heads/master ]]; then
+            echo "::error::Run this workflow from master."
+            exit 1
+          fi
+          number='(0|[1-9][0-9]*)'
+          if [[ ! "$VERSION" =~ ^v$number\.$number\.$number$ ]]; then
+            echo "::error::Expected a version like v1.0.0."
+            exit 1
+          fi
+          if git show-ref --verify --quiet "refs/tags/$VERSION"; then
+            echo "::error::Tag $VERSION already exists."
+            exit 1
+          fi
+          if [[ ! "$TARGET" =~ ^[0-9a-f]{40}$ ]] ||
+             [[ "$(git cat-file -t "$TARGET")" != commit ]] ||
+             ! git merge-base --is-ancestor "$TARGET" "$GITHUB_SHA"; then
+            echo "::error::Expected a full commit SHA in the history of master."
+            exit 1
+          fi
+          git checkout --detach "$TARGET"
+          echo "target=$TARGET" >> "$GITHUB_OUTPUT"
+          printf '### %s\n\nSource commit: `%s`\n\nGitHub provides ZIP and tar.gz on publication.\n' \
+            "$VERSION" "$TARGET" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Test selected source
+        run: cargo test --locked -p raydium-clmm --lib
+
+  draft:
+    needs: check
+    if: ${{ !inputs.dry_run }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - name: Create source release draft
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ inputs.version }}
+          TARGET: ${{ needs.check.outputs.target }}
+        run: |
+          releases=$(gh api --paginate "repos/$GITHUB_REPOSITORY/releases?per_page=100" --jq '.[].tag_name')
+          if grep -Fxq "$VERSION" <<< "$releases"; then
+            echo "::error::A draft or release for $VERSION already exists."
+            exit 1
+          fi
+          notes="Source commit: $TARGET"
+          if [[ "$VERSION" == v1.0.0 ]]; then
+            notes="This is the first versioned source release of Raydium CLMM, establishing a baseline for future releases.
+
+          No new on-chain deployment is associated with this release.
+
+          $notes"
+          fi
+          gh release create "$VERSION" --repo "$GITHUB_REPOSITORY" \
+            --draft --target "$TARGET" --title "Raydium CLMM $VERSION" \
+            --notes "$notes" --generate-notes | tee -a "$GITHUB_STEP_SUMMARY"
